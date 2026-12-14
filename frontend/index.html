@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Hệ Chuyên Gia Tư Vấn Đăng Ký Môn Học</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <div class="top-bar">
+            <h1>Hệ Chuyên Gia Tư Vấn Đăng Ký Môn Học (Prolog Engine)</h1>
+            <button id="btn-print" class="btn-print hidden" onclick="window.print()">Xuất / In Kết Quả (PDF)</button>
+        </div>
+
+        <div class="grid">
+            <!-- Cột trái: Bôi đỏ tiết bận & Phỏng vấn rẽ nhánh động -->
+            <div class="card no-print">
+                <div class="card-header">
+                    <h2>1. Thiết Lập Lịch Bận & Phỏng Vấn</h2>
+                    <button id="btn-reset" class="btn-secondary">Làm mới từ đầu</button>
+                </div>
+
+                <div class="busy-section">
+                    <p class="hint"><strong>Bước A:</strong> Click vào các ô bên dưới để <span class="red-text">bôi đỏ tiết bận</span> (Hệ thống tự động né các môn 2 hoặc 4 tiết đè vào ô đỏ):</p>
+                    <table class="timetable-grid" id="busy-grid">
+                        <thead>
+                            <tr>
+                                <th>Tiết</th>
+                                <th>Thứ 2</th>
+                                <th>Thứ 3</th>
+                                <th>Thứ 4</th>
+                                <th>Thứ 5</th>
+                                <th>Thứ 6</th>
+                                <th>Thứ 7</th>
+                            </tr>
+                        </thead>
+                        <tbody id="busy-grid-body"></tbody>
+                    </table>
+                </div>
+
+                <div id="question-box" class="question-box">
+                    <p class="hint"><strong>Bước B:</strong> Trả lời câu hỏi rẽ nhánh động:</p>
+                    <p id="question-text">Đang tải câu hỏi...</p>
+                    <div id="options-container" class="options"></div>
+                </div>
+
+                <div id="trace-box" class="trace-box">
+                    <strong>Chuỗi suy diễn & Dữ kiện đã nạp (Working Memory):</strong>
+                    <ul id="trace-list"></ul>
+                </div>
+            </div>
+
+            <!-- Cột phải: Kết quả phân 3 nhóm, cảnh báo & thời khóa biểu -->
+            <div class="card full-width-print">
+                <div class="card-header">
+                    <h2>2. Kết Quả Tư Vấn & Giải Thích Luật</h2>
+                    <span id="credit-badge" class="credit-badge hidden"></span>
+                </div>
+
+                <div id="result-placeholder" class="placeholder">
+                    Bôi đỏ các tiết bận (nếu có) và trả lời xong các câu hỏi bên trái để Prolog suy diễn lộ trình đăng ký môn học.
+                </div>
+
+                <div id="result-content" class="hidden">
+                    <!-- Hộp Cảnh báo học vụ -->
+                    <div id="warning-container" class="warning-box hidden">
+                        <strong>Cảnh báo & Khuyến nghị học vụ:</strong>
+                        <ul id="warning-list"></ul>
+                    </div>
+
+                    <!-- Lưới thời khóa biểu trực quan -->
+                    <div class="legend">
+                        <span><i class="box busy-sample"></i> Tiết bận (Bôi đỏ)</span>
+                        <span><i class="box class-sample"></i> Nhóm 1: Nên đăng ký (2 hoặc 4 tiết)</span>
+                    </div>
+
+                    <table class="timetable-grid result-grid">
+                        <thead>
+                            <tr>
+                                <th>Tiết</th>
+                                <th>Thứ 2</th>
+                                <th>Thứ 3</th>
+                                <th>Thứ 4</th>
+                                <th>Thứ 5</th>
+                                <th>Thứ 6</th>
+                                <th>Thứ 7</th>
+                            </tr>
+                        </thead>
+                        <tbody id="result-grid-body"></tbody>
+                    </table>
+
+                    <!-- Nhóm 1: Nên đăng ký -->
+                    <h3 class="group-title group-1">Nhóm 1: Nên đăng ký (Đã xếp lịch không trùng tiết)</h3>
+                    <table class="detail-table">
+                        <thead>
+                            <tr>
+                                <th>Môn học (Lớp)</th>
+                                <th>TC (Số tiết)</th>
+                                <th>Thời gian</th>
+                                <th>Chuỗi luật kích hoạt (Giải thích)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recommended-body"></tbody>
+                    </table>
+
+                    <!-- Nhóm 2: Có thể đăng ký -->
+                    <h3 class="group-title group-2">Nhóm 2: Có thể đăng ký (Tự chọn / Dự phòng thay thế)</h3>
+                    <table class="detail-table">
+                        <thead>
+                            <tr>
+                                <th>Môn học</th>
+                                <th>TC (Số tiết)</th>
+                                <th>Ghi chú & Luật áp dụng</th>
+                            </tr>
+                        </thead>
+                        <tbody id="optional-body"></tbody>
+                    </table>
+
+                    <!-- Nhóm 3: Không nên / Bị từ chối -->
+                    <h3 class="group-title group-3">Nhóm 3: Không nên đăng ký / Bị từ chối (Why-Not)</h3>
+                    <table class="detail-table">
+                        <thead>
+                            <tr>
+                                <th>Môn học</th>
+                                <th>Lý do từ chối từ bộ suy diễn Prolog</th>
+                            </tr>
+                        </thead>
+                        <tbody id="rejected-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
