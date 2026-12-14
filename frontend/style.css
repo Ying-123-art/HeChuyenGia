@@ -69,3 +69,71 @@ button { cursor: pointer; border: none; border-radius: 6px; padding: 9px 14px; f
     .card { box-shadow: none; padding: 0; }
     .cell-course, .group-1, .group-2, .group-3, .warning-box { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Giao diện chọn nhiều môn nợ (Multi-select) */
+.multi-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    padding: 10px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: 0.15s;
+}
+.multi-item:hover { background: #dbeafe; }
+.multi-item input[type="checkbox"] { width: 17px; height: 17px; cursor: pointer; accent-color: #2563eb; }
+.btn-confirm {
+    background: #2563eb;
+    color: #fff;
+    font-weight: 600;
+    margin-top: 6px;
+    text-align: center;
+}
+.btn-confirm:hover { background: #1d4ed8; }
+
+/* Danh sách chọn nhiều môn nợ (Multi-select Checkbox + Thanh cuộn gọn) */
+.multi-list-scroll {
+    max-height: 270px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-right: 4px;
+}
+.multi-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border: 1px solid #bfdbfe;
+    padding: 9px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: 0.15s;
+}
+.multi-item:hover { background: #dbeafe; }
+.multi-item input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    cursor: pointer;
+    accent-color: #2563eb;
+    flex-shrink: 0;
+}
+.btn-confirm {
+    background: #2563eb;
+    color: #fff;
+    font-weight: 600;
+    margin-top: 8px;
+    text-align: center;
+    width: 100%;
+    padding: 10px;
+}
+.btn-confirm:hover { background: #1d4ed8; }

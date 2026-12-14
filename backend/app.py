@@ -25,23 +25,31 @@ LABELS = {
     "hk_8": "Học kỳ 8 (Năm 4 - Kỳ II / Tốt nghiệp)",
     "roi": "Đã qua",
     "chua": "Chưa qua",
-    "duoi_2": "Dưới 2.0 (Cảnh báo học vụ - Tối đa 14 TC)",
-    "tu_2_den_2_5": "Từ 2.0 đến 2.5 (Tối đa 18 TC)",
-    "tren_2_5": "Trên 2.5 (Tối đa 22 TC)",
+    "duoi_2": "Dưới 2.0 (Học lực Yếu / Cảnh báo)",
+    "tu_2_den_2_5": "Từ 2.0 đến 2.5 (Trung bình)",
+    "tren_2_5": "Trên 2.5 (Khá / Giỏi)",
     "dung_tien_do": "Học đúng tiến độ tốt nghiệp",
     "hoc_vuot": "Học vượt tín chỉ (Đăng ký thêm môn kỳ kế tiếp)",
     "cai_thien_gpa": "Học cải thiện GPA",
     "hoc_lai_no": "Ưu tiên học lại môn nợ",
-    "no_nmlt": "Nợ môn Nhập môn Lập trình (Kỳ 1)",
-    "no_ktlt": "Nợ môn Kỹ thuật lập trình (Kỳ 2)",
-    "no_ctdl": "Nợ môn Cấu trúc dữ liệu & Giải thuật (Kỳ 3)",
-    "no_xstk": "Nợ môn Xác suất thống kê (Kỳ 3)",
     "khong_no": "Không nợ môn nào trong danh sách",
-    "ct_giai_tich_1": "Cải thiện môn Giải tích 1",
-    "ct_dai_so": "Cải thiện môn Đại số tuyến tính",
-    "ct_oop": "Cải thiện môn Lập trình hướng đối tượng (OOP)",
     "khong_ct": "Không chọn môn cải thiện"
 }
+
+mon_info_map = {}
+for m in prolog.query("mon_hoc(Ma, Ten, _, _, KyDX, _)"):
+    mon_info_map[str(m["Ma"])] = f"{m['Ten']} (Kỳ {m['KyDX']})"
+
+def format_option_label(opt_str):
+    if opt_str in LABELS:
+        return LABELS[opt_str]
+    if opt_str.startswith("no_"):
+        ma = opt_str[3:]
+        return f"Nợ môn {mon_info_map.get(ma, ma)}"
+    if opt_str.startswith("ct_"):
+        ma = opt_str[3:]
+        return f"Cải thiện môn {mon_info_map.get(ma, ma)}"
+    return opt_str
 
 @app.route("/api/start", methods=["POST"])
 def start_session():
@@ -55,7 +63,22 @@ def submit_answer():
     value = data.get("value")
     busy_slots = data.get("busy_slots", [])
 
-    if key and value:
+    if value == "quay_lai_muc_tieu":
+        list(prolog.query("retract_muc_tieu"))
+    elif key == "mon_no":
+        if not isinstance(value, list) or not value:
+            return jsonify({"error": "Danh sách môn nợ không hợp lệ."}), 400
+
+        valid_options = {f"no_{ma}" for ma in mon_info_map} | {"khong_no"}
+        if any(not isinstance(option, str) or option not in valid_options for option in value):
+            return jsonify({"error": "Danh sách môn nợ chứa lựa chọn không hợp lệ."}), 400
+        if "khong_no" in value and len(value) > 1:
+            return jsonify({"error": "Không thể chọn 'không nợ môn' cùng các môn nợ."}), 400
+
+        val_list = value
+        prolog_list = "[" + ", ".join(val_list) + "]"
+        list(prolog.query(f"assert_mon_no_list({prolog_list})"))
+    elif key and value:
         list(prolog.query(f"assert_answer({key}, {value})"))
 
     list(prolog.query("retractall(tiet_ban(_, _))"))
@@ -74,12 +97,19 @@ def get_next_step():
     q_res = list(prolog.query("next_question(Key, Text, Options)"))[0]
     key = str(q_res["Key"])
     text = str(q_res["Text"])
-    options = [{"value": str(opt), "label": LABELS.get(str(opt), str(opt))} for opt in q_res["Options"]]
+    options = [{"value": str(opt), "label": format_option_label(str(opt))} for opt in q_res["Options"]]
 
     if key != "done":
-        return jsonify({"status": "asking", "key": key, "question": text, "options": options})
+        return jsonify({
+            "status": "asking",
+            "key": key,
+            "multi": (key == "mon_no"),
+            "question": text,
+            "options": options
+        })
 
-    res = list(prolog.query("phan_loai_ket_qua(NhomNenDK, NhomCoTheDK, MaxTC, TongTC)"))[0]
+    res = list(prolog.query("phan_loai_ket_qua(NhomNenDK, NhomCoTheDK, MinTC, MaxTC, TongTC)"))[0]
+    min_tc = int(res["MinTC"])
     max_tc = int(res["MaxTC"])
     tong_tc = int(res["TongTC"])
 
@@ -124,11 +154,12 @@ def get_next_step():
                     "ly_do": str(reason_res[0]["LyDo"])
                 })
 
-    warn_res = list(prolog.query("sinh_canh_bao(DanhSachCanhBao)"))[0]
+    warn_res = list(prolog.query(f"sinh_canh_bao({tong_tc}, DanhSachCanhBao)"))[0]
     warnings = [str(w) for w in warn_res["DanhSachCanhBao"]]
 
     return jsonify({
         "status": "completed",
+        "min_tc": min_tc,
         "max_tc": max_tc,
         "tong_tc": tong_tc,
         "warnings": warnings,

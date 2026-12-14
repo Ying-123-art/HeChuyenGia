@@ -52,9 +52,18 @@ async function startSession() {
     document.getElementById("btn-print").classList.add("hidden");
     document.getElementById("result-placeholder").classList.remove("hidden");
 
-    const res = await fetch(`${API_URL}/start`, { method: "POST" });
-    const data = await res.json();
-    renderStep(data);
+    const qText = document.getElementById("question-text");
+    qText.textContent = "Đang kết nối tới Prolog Server...";
+
+    try {
+        const res = await fetch(`${API_URL}/start`, { method: "POST" });
+        if (!res.ok) throw new Error(`Lỗi Server (${res.status})`);
+        const data = await res.json();
+        renderStep(data);
+    } catch (err) {
+        qText.innerHTML = `<span style="color:#dc2626">Không kết nối được tới Backend (http://127.0.0.1:5000). Hãy kiểm tra lại terminal chạy <code>python backend/app.py</code>!</span>`;
+        console.error(err);
+    }
 }
 
 async function sendAnswer(key, value, label, questionText) {
@@ -82,13 +91,86 @@ function renderStep(data) {
 
     if (data.status === "asking") {
         qText.textContent = data.question;
-        data.options.forEach(opt => {
-            const btn = document.createElement("button");
-            btn.className = "opt-btn";
-            btn.textContent = opt.label;
-            btn.onclick = () => sendAnswer(data.key, opt.value, opt.label, data.question);
-            optContainer.appendChild(btn);
-        });
+
+        if (data.multi) {
+            // Giao diện chọn nhiều môn nợ bằng Checkbox + Nút Xác nhận + Nút Quay lại
+            const listWrapper = document.createElement("div");
+            listWrapper.className = "multi-list-scroll";
+
+            const checkboxes = [];
+            data.options.forEach(opt => {
+                const labelEl = document.createElement("label");
+                labelEl.className = "multi-item";
+
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.value = opt.value;
+                cb.dataset.label = opt.label;
+
+                cb.onchange = () => {
+                    if (opt.value === "khong_no" && cb.checked) {
+                        checkboxes.forEach(other => { if (other !== cb) other.checked = false; });
+                    } else if (opt.value !== "khong_no" && cb.checked) {
+                        checkboxes.forEach(other => { if (other.value === "khong_no") other.checked = false; });
+                    }
+                };
+
+                checkboxes.push(cb);
+                labelEl.appendChild(cb);
+                labelEl.appendChild(document.createTextNode(opt.label));
+                listWrapper.appendChild(labelEl);
+            });
+
+            optContainer.appendChild(listWrapper);
+
+            const confirmBtn = document.createElement("button");
+            confirmBtn.className = "btn-confirm";
+            confirmBtn.textContent = "Xác nhận danh sách môn nợ";
+            confirmBtn.onclick = () => {
+                const selected = checkboxes.filter(c => c.checked);
+                if (selected.length === 0) {
+                    alert("Vui lòng tick chọn ít nhất 1 môn nợ hoặc chọn 'Không nợ môn nào trong danh sách'!");
+                    return;
+                }
+                const values = selected.map(c => c.value);
+                const labels = selected.map(c => c.dataset.label).join(", ");
+                sendAnswer(data.key, values, labels, data.question);
+            };
+            optContainer.appendChild(confirmBtn);
+
+            // Nút quay lại chọn mục tiêu học tập khác nếu bấm nhầm
+            const backBtn = document.createElement("button");
+            backBtn.className = "btn-secondary";
+            backBtn.style.width = "100%";
+            backBtn.style.marginTop = "6px";
+            backBtn.textContent = "⬅ Quay lại chọn mục tiêu học tập khác";
+            backBtn.onclick = async () => {
+                const traceList = document.getElementById("trace-list");
+                if (traceList.lastElementChild) {
+                    traceList.removeChild(traceList.lastElementChild);
+                }
+                const res = await fetch(`${API_URL}/answer`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        key: "retract",
+                        value: "quay_lai_muc_tieu",
+                        busy_slots: getBusySlotsArray()
+                    })
+                });
+                const nextData = await res.json();
+                renderStep(nextData);
+            };
+            optContainer.appendChild(backBtn);
+        } else {
+            data.options.forEach(opt => {
+                const btn = document.createElement("button");
+                btn.className = "opt-btn";
+                btn.textContent = opt.label;
+                btn.onclick = () => sendAnswer(data.key, opt.value, opt.label, data.question);
+                optContainer.appendChild(btn);
+            });
+        }
     } else {
         qText.textContent = "Đã hoàn tất quá trình suy diễn!";
         renderResults(data);
@@ -100,12 +182,12 @@ function renderResults(data) {
     document.getElementById("result-content").classList.remove("hidden");
     document.getElementById("btn-print").classList.remove("hidden");
 
-    // Hiển thị tổng tín chỉ / trần tín chỉ
     const badge = document.getElementById("credit-badge");
-    badge.textContent = `Tổng tín chỉ đề xuất: ${data.tong_tc} / ${data.max_tc} TC`;
+    badge.textContent = `Tổng tín chỉ: ${data.tong_tc} TC (Quy định: ${data.min_tc} - ${data.max_tc} TC)`;
+    badge.style.background = data.tong_tc < data.min_tc ? "#fee2e2" : "#dbeafe";
+    badge.style.color = data.tong_tc < data.min_tc ? "#b91c1c" : "#1e40af";
     badge.classList.remove("hidden");
 
-    // 1. Cảnh báo học vụ
     const warnBox = document.getElementById("warning-container");
     const warnList = document.getElementById("warning-list");
     warnList.innerHTML = "";
@@ -120,10 +202,8 @@ function renderResults(data) {
         warnBox.classList.add("hidden");
     }
 
-    // 2. Lưới thời khóa biểu (Nhóm 1)
     renderResultGrid(data.recommended);
 
-    // 3. Bảng Nhóm 1: Nên đăng ký
     const recBody = document.getElementById("recommended-body");
     recBody.innerHTML = "";
     data.recommended.forEach(item => {
@@ -137,7 +217,6 @@ function renderResults(data) {
         recBody.appendChild(tr);
     });
 
-    // 4. Bảng Nhóm 2: Có thể đăng ký
     const optBody = document.getElementById("optional-body");
     optBody.innerHTML = "";
     if (data.optional.length === 0) {
@@ -154,7 +233,6 @@ function renderResults(data) {
         });
     }
 
-    // 5. Bảng Nhóm 3: Không nên / Bị từ chối
     const rejBody = document.getElementById("rejected-body");
     rejBody.innerHTML = "";
     data.rejected.forEach(item => {
